@@ -303,6 +303,111 @@
   }
   .loop-toggle input{ accent-color: var(--copper); }
 
+  /* ---------- HYPE MODE ---------- */
+  .hype-toggle-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin-bottom:18px;
+    font-size:0.82rem;
+    color:#c9b191;
+  }
+  .switch{
+    position:relative;
+    width:42px;height:23px;
+    flex-shrink:0;
+  }
+  .switch input{ opacity:0; width:0; height:0; }
+  .slider-toggle{
+    position:absolute; inset:0;
+    background: rgba(255,255,255,0.12);
+    border-radius:999px;
+    cursor:pointer;
+    transition: background 0.2s ease;
+  }
+  .slider-toggle:before{
+    content:"";
+    position:absolute;
+    height:17px;width:17px;
+    left:3px;top:3px;
+    background: var(--cream);
+    border-radius:50%;
+    transition: transform 0.2s ease;
+  }
+  .switch input:checked + .slider-toggle{ background: var(--copper); }
+  .switch input:checked + .slider-toggle:before{ transform: translateX(19px); }
+  .hype-note{
+    font-size:0.7rem;
+    color:#8a6b48;
+    max-width:280px;
+    text-align:center;
+    margin: -10px 0 4px;
+  }
+
+  #hypeOverlay{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    z-index:50;
+    overflow:hidden;
+  }
+  .reaction{
+    position:absolute;
+    font-size: 1.8rem;
+    font-weight:800;
+    white-space:nowrap;
+    color: var(--cream);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+    animation: floatUp 0.9s ease-out forwards;
+  }
+  @keyframes floatUp{
+    0%{ opacity:0; transform: translateY(0) scale(0.6) rotate(var(--rot,0deg)); }
+    15%{ opacity:1; transform: translateY(-10px) scale(1.05) rotate(var(--rot,0deg)); }
+    100%{ opacity:0; transform: translateY(-90px) scale(1) rotate(var(--rot,0deg)); }
+  }
+
+  #comboWrap{
+    position:fixed;
+    top:22px;
+    right:26px;
+    z-index:51;
+    text-align:right;
+    pointer-events:none;
+    opacity:0;
+    transition: opacity 0.2s ease;
+  }
+  #comboWrap.show{ opacity:1; }
+  #comboCount{
+    font-family: Georgia, serif;
+    font-size:2.2rem;
+    font-weight:800;
+    color: var(--copper);
+    line-height:1;
+    text-shadow: 0 2px 12px rgba(193,101,43,0.5);
+  }
+  #comboLabel{
+    font-size:0.7rem;
+    text-transform:uppercase;
+    letter-spacing:2px;
+    color:#d8c2a3;
+  }
+
+  #bgPulse{
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    opacity:0;
+    background: radial-gradient(circle at 50% 40%, rgba(193,101,43,0.35), transparent 65%);
+    transition: opacity 0.28s ease;
+  }
+  #bgPulse.on{ opacity:1; }
+
+  @media (prefers-reduced-motion: reduce){
+    .reaction, #bgPulse{ animation:none !important; transition:none !important; }
+  }
+
   footer{
     margin-top:50px;
     font-size:0.75rem;
@@ -321,6 +426,22 @@
   <h1>Play the <span>Cajón</span></h1>
   <p class="subtitle">Click the front face for a deep bass tone, right-click for a bright slap.
   Or keep your hands on the keys: <kbd>A</kbd> for bass, <kbd>D</kbd> for slap. Load a pattern below to hear it groove on its own, shape the sound to taste, and drop in an MP3 to play along with.</p>
+
+  <div class="hype-toggle-row">
+    <label class="switch">
+      <input type="checkbox" id="hypeMode" checked>
+      <span class="slider-toggle"></span>
+    </label>
+    <span>⚡ Hype Mode — combo streaks &amp; reactions on every hit</span>
+  </div>
+  <p class="hype-note">Uses quick pops of color and motion (not strobing). Turn off anytime if fast visuals aren't your thing.</p>
+
+  <div id="bgPulse"></div>
+  <div id="hypeOverlay"></div>
+  <div id="comboWrap">
+    <div id="comboCount">0</div>
+    <div id="comboLabel">combo</div>
+  </div>
 
   <div class="stage">
     <div class="instrument-wrap">
@@ -559,6 +680,7 @@
         frontFace.style.filter = 'brightness(1.45)';
         setTimeout(()=>{ frontFace.style.filter=''; }, 100);
       }
+      registerHit(kind);
     }, delay);
   }
 
@@ -667,6 +789,74 @@
     bpm = parseInt(bpmSlider.value, 10);
     bpmVal.textContent = bpm + ' bpm';
   });
+
+  // ---------- HYPE MODE: combo streaks + floating reactions ----------
+  const hypeToggle = document.getElementById('hypeMode');
+  const hypeOverlay = document.getElementById('hypeOverlay');
+  const comboWrap = document.getElementById('comboWrap');
+  const comboCountEl = document.getElementById('comboCount');
+  const bgPulseEl = document.getElementById('bgPulse');
+
+  const bassReactions = ['THUMP','BOOM','LOW END','DEEP','GROOVE'];
+  const snareReactions = ['SNAP','CRACK','SLAP!','CRISP','TIGHT'];
+  const milestoneReactions = ['ON FIRE 🔥','IN THE POCKET 🎯','LOCKED IN 🔒','NICE STREAK ⚡','KEEP GOING 💪'];
+
+  let comboCount = 0;
+  let lastHitAt = 0;
+  let comboResetTimer = null;
+  const COMBO_WINDOW_MS = 1400;
+
+  let lastBgPulseAt = 0;
+  const BG_PULSE_MIN_GAP_MS = 400; // caps background pulses well under flash-risk frequency
+
+  function spawnReaction(text, big){
+    const el = document.createElement('div');
+    el.className = 'reaction';
+    el.textContent = text;
+    const x = 15 + Math.random() * 70; // vw
+    el.style.left = x + 'vw';
+    el.style.top = (big ? '38vh' : (30 + Math.random() * 25) + 'vh');
+    el.style.setProperty('--rot', (Math.random() * 16 - 8) + 'deg');
+    if(big){ el.style.fontSize = '2.2rem'; el.style.color = 'var(--copper)'; }
+    hypeOverlay.appendChild(el);
+    setTimeout(() => el.remove(), 950);
+  }
+
+  function triggerBgPulse(){
+    const now = performance.now();
+    if(now - lastBgPulseAt < BG_PULSE_MIN_GAP_MS) return; // rate-limited for safety
+    lastBgPulseAt = now;
+    bgPulseEl.classList.add('on');
+    setTimeout(() => bgPulseEl.classList.remove('on'), 220);
+  }
+
+  function registerHit(kind){
+    if(!hypeToggle.checked) return;
+    const now = performance.now();
+
+    if(now - lastHitAt < COMBO_WINDOW_MS){
+      comboCount++;
+    } else {
+      comboCount = 1;
+    }
+    lastHitAt = now;
+
+    comboWrap.classList.add('show');
+    comboCountEl.textContent = comboCount;
+    clearTimeout(comboResetTimer);
+    comboResetTimer = setTimeout(() => {
+      comboWrap.classList.remove('show');
+      comboCount = 0;
+    }, COMBO_WINDOW_MS + 200);
+
+    if(comboCount > 0 && comboCount % 8 === 0){
+      spawnReaction(milestoneReactions[Math.floor(Math.random()*milestoneReactions.length)], true);
+      triggerBgPulse();
+    } else {
+      const pool = kind === 'bass' ? bassReactions : snareReactions;
+      spawnReaction(pool[Math.floor(Math.random()*pool.length)], false);
+    }
+  }
 
   renderPatternList();
   renderGrid();
