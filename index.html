@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Golpe — Play the Cajón</title>
+<style>
+  :root{
+    --wood-dark: #3a1f14;
+    --wood-mid: #7a3d20;
+    --wood-light: #c9863f;
+    --tapa: #d9a35e;
+    --rosette: #caa15a;
+    --cream: #f3e6cf;
+    --copper: #c1652b;
+    --ink: #241209;
+    --panel: rgba(36,18,9,0.55);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at 50% -10%, #4a2413 0%, var(--ink) 55%),
+      var(--ink);
+    color:var(--cream);
+    font-family: 'Karla', 'Segoe UI', Arial, sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding: 40px 20px 80px;
+    overflow-x:hidden;
+  }
+  @font-face{
+    font-family:'DisplaySlab';
+    src:local('Georgia');
+  }
+  h1{
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight:700;
+    font-size: clamp(2.4rem, 6vw, 4.2rem);
+    letter-spacing: 0.5px;
+    margin: 0 0 4px;
+    color: var(--cream);
+    text-align:center;
+  }
+  h1 span{ color: var(--copper); }
+  .eyebrow{
+    text-transform:uppercase;
+    letter-spacing: 3px;
+    font-size: 0.75rem;
+    color: var(--wood-light);
+    margin-bottom: 10px;
+  }
+  .subtitle{
+    max-width: 560px;
+    text-align:center;
+    color: #d8c2a3;
+    font-size: 1.02rem;
+    line-height:1.5;
+    margin: 6px 0 34px;
+  }
+  .stage{
+    display:flex;
+    gap:56px;
+    align-items:flex-start;
+    flex-wrap:wrap;
+    justify-content:center;
+    width:100%;
+    max-width: 1080px;
+  }
+  .instrument-wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+    user-select:none;
+  }
+  #cajon{
+    cursor:pointer;
+    filter: drop-shadow(0 22px 40px rgba(0,0,0,0.55));
+    transition: transform 0.06s ease;
+    touch-action: manipulation;
+  }
+  #cajon:active{ transform: scale(0.985); }
+  .hint{
+    font-size:0.85rem;
+    color:#c9b191;
+    text-align:center;
+    line-height:1.6;
+    max-width:320px;
+  }
+  .hint b{ color:var(--copper); }
+  kbd{
+    background:#2c160b;
+    border:1px solid #5c3620;
+    border-radius:5px;
+    padding:1px 7px;
+    font-family: monospace;
+    color: var(--cream);
+  }
+
+  .panel{
+    background: var(--panel);
+    border:1px solid rgba(201,134,63,0.25);
+    border-radius:16px;
+    padding: 22px 26px;
+    min-width: 340px;
+    max-width: 460px;
+    backdrop-filter: blur(6px);
+  }
+  .panel h2{
+    font-family: Georgia, serif;
+    font-size:1.15rem;
+    margin: 0 0 4px;
+    color: var(--cream);
+    letter-spacing:0.3px;
+  }
+  .panel .desc{
+    font-size:0.82rem;
+    color:#c9b191;
+    margin-bottom:16px;
+  }
+
+  .transport{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-bottom:18px;
+  }
+  #playBtn{
+    background: var(--copper);
+    color: var(--cream);
+    border:none;
+    border-radius:999px;
+    width:52px;height:52px;
+    font-size:1.1rem;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  #playBtn:hover{ background:#d9762f; }
+  #playBtn:active{ transform: scale(0.94); }
+  .tempo{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .tempo label{
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:#b89870;
+    display:flex;
+    justify-content:space-between;
+  }
+  input[type=range]{
+    -webkit-appearance:none;
+    width:100%;
+    height:4px;
+    border-radius:2px;
+    background: linear-gradient(90deg, var(--wood-light), var(--copper));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:15px;height:15px;
+    border-radius:50%;
+    background: var(--cream);
+    border:2px solid var(--copper);
+    cursor:pointer;
+  }
+
+  .patterns{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-bottom:18px;
+  }
+  .pattern-btn{
+    background: rgba(217,163,94,0.08);
+    border:1px solid rgba(217,163,94,0.25);
+    color: var(--cream);
+    padding: 9px 12px;
+    border-radius:9px;
+    text-align:left;
+    font-size:0.86rem;
+    cursor:pointer;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    transition: all 0.15s ease;
+  }
+  .pattern-btn:hover{ background: rgba(217,163,94,0.18); }
+  .pattern-btn.active{
+    background: rgba(193,101,43,0.35);
+    border-color: var(--copper);
+  }
+  .pattern-btn small{ color:#b89870; font-weight:normal; }
+
+  .grid{
+    display:flex;
+    gap:5px;
+    margin-top: 4px;
+  }
+  .step{
+    flex:1;
+    height:34px;
+    border-radius:6px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:0.68rem;
+    font-weight:bold;
+    letter-spacing:0.5px;
+    background: rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.06);
+    color: #7a5c3d;
+    transition: all 0.08s ease;
+  }
+  .step.bass{ color: var(--cream); background: rgba(122,61,32,0.55); border-color: var(--wood-mid); }
+  .step.snare{ color: var(--ink); background: var(--rosette); border-color: var(--copper); }
+  .step.current{ outline: 2px solid var(--cream); outline-offset:1px; transform: translateY(-2px); }
+
+  .legend{
+    display:flex;
+    gap:16px;
+    font-size:0.74rem;
+    color:#c9b191;
+    margin-top:12px;
+  }
+  .legend span{ display:flex; align-items:center; gap:6px; }
+  .swatch{ width:11px;height:11px;border-radius:3px; display:inline-block; }
+  .swatch.b{ background: var(--wood-mid); }
+  .swatch.s{ background: var(--rosette); }
+
+  footer{
+    margin-top:50px;
+    font-size:0.75rem;
+    color:#8a6b48;
+    text-align:center;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="eyebrow">Percussion, in a box</div>
+  <h1>Play the <span>Cajón</span></h1>
+  <p class="subtitle">Click the front face for a deep bass tone, right-click for a bright slap.
+  Or keep your hands on the keys: <kbd>A</kbd> for bass, <kbd>D</kbd> for slap. Load a pattern below to hear it groove on its own.</p>
+
+  <div class="stage">
+    <div class="instrument-wrap">
+      <svg id="cajon" width="320" height="420" viewBox="0 0 320 420" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="tapaGrain" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#e0aa5f"/>
+            <stop offset="45%" stop-color="#c9863f"/>
+            <stop offset="100%" stop-color="#a76a2e"/>
+          </linearGradient>
+          <linearGradient id="sideGrain" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#8a3a1e"/>
+            <stop offset="55%" stop-color="#6e2c17"/>
+            <stop offset="100%" stop-color="#4a1c10"/>
+          </linearGradient>
+          <radialGradient id="rosetteGrad" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stop-color="#3a1a10"/>
+            <stop offset="70%" stop-color="#5c2814"/>
+            <stop offset="100%" stop-color="#caa15a"/>
+          </radialGradient>
+          <filter id="grainTex" x="-20%" y="-20%" width="140%" height="140%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.012 0.15" numOctaves="2" seed="7" result="noise"/>
+            <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.06 0"/>
+          </filter>
+          <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="6" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- Top -->
+        <polygon points="70,60 175,20 300,55 195,95" fill="#c9863f"/>
+        <polygon points="70,60 175,20 300,55 195,95" fill="url(#tapaGrain)" opacity="0.6"/>
+
+        <!-- Right / front sunburst side with sound hole -->
+        <polygon id="frontFace" points="195,95 300,55 300,360 195,405" fill="url(#sideGrain)"/>
+        <polygon points="195,95 300,55 300,360 195,405" fill="url(#grainTex)" opacity="0.5"/>
+        <g id="rosette" transform="translate(255,240)">
+          <path fill="var(--rosette)" d="M0,-46 L11,-30 L30,-38 L28,-18 L46,-10 L34,6 L44,24 L24,24 L18,44 L0,30 L-18,44 L-24,24 L-44,24 L-34,6 L-46,-10 L-28,-18 L-30,-38 L-11,-30 Z"/>
+          <circle r="26" fill="url(#rosetteGrad)"/>
+        </g>
+
+        <!-- Left face: the tapa (striking surface) -->
+        <polygon id="tapa" points="20,110 195,95 195,405 55,420" fill="url(#tapaGrain)"/>
+        <polygon points="20,110 195,95 195,405 55,420" fill="url(#grainTex)" opacity="0.7"/>
+        <!-- subtle center seam like reference photo -->
+        <line x1="108" y1="102" x2="122" y2="410" stroke="#7a4d24" stroke-width="1.5" opacity="0.35"/>
+
+        <!-- rivets -->
+        <g fill="#5a4530" opacity="0.85">
+          <circle cx="34" cy="130" r="2.6"/><circle cx="34" cy="200" r="2.6"/><circle cx="34" cy="270" r="2.6"/><circle cx="34" cy="340" r="2.6"/><circle cx="34" cy="400" r="2.6"/>
+          <circle cx="178" cy="112" r="2.6"/><circle cx="182" cy="182" r="2.6"/><circle cx="185" cy="252" r="2.6"/><circle cx="188" cy="322" r="2.6"/><circle cx="190" cy="392" r="2.6"/>
+        </g>
+
+        <!-- click ripple target (invisible, filled by JS) -->
+        <circle id="ripple" cx="0" cy="0" r="1" fill="rgba(243,230,207,0.55)" opacity="0"/>
+      </svg>
+
+      <div class="hint">
+        <b>Left-click / A</b> → bass &nbsp;·&nbsp; <b>Right-click / D</b> → slap<br>
+        Click anywhere on the wood — the box lights up when it's struck.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Grooves</h2>
+      <div class="desc">Eight-count patterns inspired by common cajón grooves. Load one, hit play, and tap along.</div>
+
+      <div class="transport">
+        <button id="playBtn">▶</button>
+        <div class="tempo">
+          <label>Tempo <span id="bpmVal">96 bpm</span></label>
+          <input type="range" id="bpm" min="60" max="160" value="96">
+        </div>
+      </div>
+
+      <div class="patterns" id="patternList"></div>
+
+      <div class="grid" id="stepGrid"></div>
+      <div class="legend">
+        <span><i class="swatch b"></i> Bass (open tone)</span>
+        <span><i class="swatch s"></i> Slap (snare-like)</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>Sounds are synthesized live in your browser — no samples required.</footer>
+
+<script>
+  // ---------- AUDIO ENGINE ----------
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx();
+  const master = ctx.createGain();
+  master.gain.value = 0.9;
+  master.connect(ctx.destination);
+
+  function playBass(time){
+    const t = time !== undefined ? time : ctx.currentTime;
+    // deep body resonance
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(120, t);
+    osc.frequency.exponentialRampToValueAtTime(48, t + 0.28);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1.0, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 220;
+    osc.connect(lp); lp.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + 0.5);
+
+    // thump transient
+    const noise = makeNoise(t, 0.05);
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'lowpass'; nf.frequency.value = 300;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.6, t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    noise.connect(nf); nf.connect(ng); ng.connect(master);
+    noise.start(t); noise.stop(t + 0.06);
+
+    pulse('bass', t);
+  }
+
+  function playSnare(time){
+    const t = time !== undefined ? time : ctx.currentTime;
+    // bright slap: high snappy click + filtered noise buzz
+    const noise = makeNoise(t, 0.18);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'highpass'; bp.frequency.value = 1800;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.9, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    noise.connect(bp); bp.connect(g); g.connect(master);
+    noise.start(t); noise.stop(t + 0.2);
+
+    const click = ctx.createOscillator();
+    click.type = 'square';
+    click.frequency.setValueAtTime(900, t);
+    click.frequency.exponentialRampToValueAtTime(300, t + 0.05);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.25, t);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    click.connect(cg); cg.connect(master);
+    click.start(t); click.stop(t + 0.06);
+
+    pulse('snare', t);
+  }
+
+  function makeNoise(t, dur){
+    const bufferSize = ctx.sampleRate * dur;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++){ data[i] = Math.random()*2-1; }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    return src;
+  }
+
+  // ---------- VISUAL FEEDBACK ----------
+  const tapa = document.getElementById('tapa');
+  const frontFace = document.getElementById('frontFace');
+  const rosette = document.getElementById('rosette');
+  const cajonSvg = document.getElementById('cajon');
+
+  function pulse(kind, atTime){
+    const delay = Math.max(0, (atTime - ctx.currentTime) * 1000);
+    setTimeout(() => {
+      if(kind === 'bass'){
+        tapa.style.filter = 'brightness(1.35)';
+        rosette.setAttribute('filter','url(#glow)');
+        setTimeout(()=>{ tapa.style.filter=''; rosette.removeAttribute('filter'); }, 130);
+      } else {
+        frontFace.style.filter = 'brightness(1.45)';
+        setTimeout(()=>{ frontFace.style.filter=''; }, 100);
+      }
+    }, delay);
+  }
+
+  function resumeCtx(){ if(ctx.state === 'suspended'){ ctx.resume(); } }
+
+  cajonSvg.addEventListener('contextmenu', e => e.preventDefault());
+  cajonSvg.addEventListener('mousedown', e => {
+    resumeCtx();
+    if(e.button === 2){ playSnare(); } else { playBass(); }
+  });
+  cajonSvg.addEventListener('touchstart', e => { resumeCtx(); playBass(); }, {passive:true});
+
+  window.addEventListener('keydown', e => {
+    if(e.repeat) return;
+    const k = e.key.toLowerCase();
+    if(k === 'a'){ resumeCtx(); playBass(); }
+    if(k === 'd'){ resumeCtx(); playSnare(); }
+  });
+
+  // ---------- PATTERNS ----------
+  const patterns = [
+    { name:'Straight Groove', note:'steady eighths', steps:['B',null,'S',null,'B',null,'S',null] },
+    { name:'Rumba Flamenca', note:'syncopated', steps:['B',null,'S','B',null,'S',null,'S'] },
+    { name:'Bossa Cajón', note:'laid back', steps:['B',null,null,'S',null,'B',null,'S'] },
+    { name:'Bulerías Lite', note:'12/8 feel, simplified', steps:['B','S',null,'B',null,'S','B',null] },
+  ];
+  let currentPattern = 0;
+
+  const patternList = document.getElementById('patternList');
+  const stepGrid = document.getElementById('stepGrid');
+
+  function renderPatternList(){
+    patternList.innerHTML = '';
+    patterns.forEach((p, i) => {
+      const btn = document.createElement('div');
+      btn.className = 'pattern-btn' + (i === currentPattern ? ' active' : '');
+      btn.innerHTML = `<span>${p.name}</span><small>${p.note}</small>`;
+      btn.addEventListener('click', () => {
+        currentPattern = i;
+        renderPatternList();
+        renderGrid();
+      });
+      patternList.appendChild(btn);
+    });
+  }
+
+  function renderGrid(){
+    stepGrid.innerHTML = '';
+    patterns[currentPattern].steps.forEach((s) => {
+      const d = document.createElement('div');
+      d.className = 'step' + (s === 'B' ? ' bass' : s === 'S' ? ' snare' : '');
+      d.textContent = s === 'B' ? 'B' : s === 'S' ? 'S' : '·';
+      stepGrid.appendChild(d);
+    });
+  }
+
+  // ---------- SEQUENCER ----------
+  let isPlaying = false;
+  let bpm = 96;
+  let stepIndex = 0;
+  let nextStepTime = 0;
+  let schedulerTimer = null;
+  const lookahead = 25;
+  const scheduleAhead = 0.1;
+
+  function stepDuration(){ return (60 / bpm) / 2; } // eighth notes
+
+  function scheduler(){
+    while(nextStepTime < ctx.currentTime + scheduleAhead){
+      const step = patterns[currentPattern].steps[stepIndex];
+      if(step === 'B') playBass(nextStepTime);
+      if(step === 'S') playSnare(nextStepTime);
+      highlightStep(stepIndex, nextStepTime);
+      nextStepTime += stepDuration();
+      stepIndex = (stepIndex + 1) % patterns[currentPattern].steps.length;
+    }
+  }
+
+  function highlightStep(index, atTime){
+    const delay = Math.max(0, (atTime - ctx.currentTime) * 1000);
+    setTimeout(() => {
+      document.querySelectorAll('.step').forEach((el, i) => {
+        el.classList.toggle('current', i === index);
+      });
+    }, delay);
+  }
+
+  const playBtn = document.getElementById('playBtn');
+  playBtn.addEventListener('click', () => {
+    resumeCtx();
+    isPlaying = !isPlaying;
+    playBtn.textContent = isPlaying ? '■' : '▶';
+    if(isPlaying){
+      stepIndex = 0;
+      nextStepTime = ctx.currentTime + 0.05;
+      schedulerTimer = setInterval(scheduler, lookahead);
+    } else {
+      clearInterval(schedulerTimer);
+      document.querySelectorAll('.step').forEach(el => el.classList.remove('current'));
+    }
+  });
+
+  const bpmSlider = document.getElementById('bpm');
+  const bpmVal = document.getElementById('bpmVal');
+  bpmSlider.addEventListener('input', () => {
+    bpm = parseInt(bpmSlider.value, 10);
+    bpmVal.textContent = bpm + ' bpm';
+  });
+
+  renderPatternList();
+  renderGrid();
+</script>
+</body>
+</html>
