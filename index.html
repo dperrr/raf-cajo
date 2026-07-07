@@ -235,6 +235,74 @@
   .swatch.b{ background: var(--wood-mid); }
   .swatch.s{ background: var(--rosette); }
 
+  .sliderRow{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    margin-bottom:14px;
+  }
+  .sliderRow label{
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:#b89870;
+    display:flex;
+    justify-content:space-between;
+  }
+
+  .upload-zone{
+    border: 1.5px dashed rgba(217,163,94,0.4);
+    border-radius:10px;
+    padding: 16px;
+    text-align:center;
+    font-size:0.82rem;
+    color:#c9b191;
+    cursor:pointer;
+    transition: all 0.15s ease;
+    margin-bottom:14px;
+  }
+  .upload-zone:hover{ background: rgba(217,163,94,0.08); border-color: var(--copper); }
+  .upload-zone.has-file{ border-style:solid; border-color: var(--copper); color: var(--cream); }
+  #mp3Input{ display:none; }
+
+  .track-controls{ display:none; }
+  .track-controls.show{ display:block; }
+  .track-transport{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:12px;
+  }
+  #trackPlayBtn{
+    background: rgba(217,163,94,0.15);
+    border:1px solid var(--copper);
+    color: var(--cream);
+    border-radius:999px;
+    width:38px;height:38px;
+    font-size:0.9rem;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #trackPlayBtn:hover{ background: rgba(217,163,94,0.28); }
+  .track-name{
+    font-size:0.8rem;
+    color:#d8c2a3;
+    flex:1;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .loop-toggle{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:0.75rem;
+    color:#b89870;
+    cursor:pointer;
+    margin-bottom:4px;
+  }
+  .loop-toggle input{ accent-color: var(--copper); }
+
   footer{
     margin-top:50px;
     font-size:0.75rem;
@@ -252,7 +320,7 @@
   <div class="eyebrow">Percussion, in a box</div>
   <h1>Play the <span>Cajón</span></h1>
   <p class="subtitle">Click the front face for a deep bass tone, right-click for a bright slap.
-  Or keep your hands on the keys: <kbd>A</kbd> for bass, <kbd>D</kbd> for slap. Load a pattern below to hear it groove on its own.</p>
+  Or keep your hands on the keys: <kbd>A</kbd> for bass, <kbd>D</kbd> for slap. Load a pattern below to hear it groove on its own, shape the sound to taste, and drop in an MP3 to play along with.</p>
 
   <div class="stage">
     <div class="instrument-wrap">
@@ -337,6 +405,49 @@
         <span><i class="swatch s"></i> Slap (snare-like)</span>
       </div>
     </div>
+
+    <div class="panel">
+      <h2>Sound &amp; Music</h2>
+      <div class="desc">Dial in the bass and slap by ear, then bring in your own track to play along.</div>
+
+      <div class="sliderRow">
+        <label>Bass volume <span id="bassVolVal">80%</span></label>
+        <input type="range" id="bassVol" min="0" max="100" value="80">
+      </div>
+      <div class="sliderRow">
+        <label>Bass tone <span id="bassToneVal">mid</span></label>
+        <input type="range" id="bassTone" min="0" max="100" value="50">
+      </div>
+      <div class="sliderRow">
+        <label>Slap volume <span id="snareVolVal">75%</span></label>
+        <input type="range" id="snareVol" min="0" max="100" value="75">
+      </div>
+      <div class="sliderRow">
+        <label>Slap tone <span id="snareToneVal">mid</span></label>
+        <input type="range" id="snareTone" min="0" max="100" value="50">
+      </div>
+
+      <div class="upload-zone" id="uploadZone">
+        🎵 Click to upload an <b>MP3</b> to play along with
+        <input type="file" id="mp3Input" accept="audio/mpeg,.mp3">
+      </div>
+
+      <div class="track-controls" id="trackControls">
+        <div class="track-transport">
+          <button id="trackPlayBtn">▶</button>
+          <span class="track-name" id="trackName">—</span>
+        </div>
+        <label class="loop-toggle"><input type="checkbox" id="loopToggle" checked> Loop</label>
+        <div class="sliderRow">
+          <label>Track volume <span id="trackVolVal">70%</span></label>
+          <input type="range" id="trackVol" min="0" max="100" value="70">
+        </div>
+        <div class="sliderRow">
+          <label>Position <span id="trackTimeVal">0:00 / 0:00</span></label>
+          <input type="range" id="trackSeek" min="0" max="100" value="0">
+        </div>
+      </div>
+    </div>
   </div>
 
   <footer>Sounds are synthesized live in your browser — no samples required.</footer>
@@ -349,29 +460,40 @@
   master.gain.value = 0.9;
   master.connect(ctx.destination);
 
+  // sound-shaping state, driven by the sliders in the Sound & Music panel
+  const soundParams = {
+    bassVol: 0.8, bassTone: 0.5,
+    snareVol: 0.75, snareTone: 0.5
+  };
+
   function playBass(time){
     const t = time !== undefined ? time : ctx.currentTime;
-    // deep body resonance
+    const vol = soundParams.bassVol;
+    // tone: 0 = boomy/low, 1 = tighter/higher
+    const startFreq = 90 + soundParams.bassTone * 90;   // 90 - 180 Hz
+    const endFreq = 38 + soundParams.bassTone * 30;     // 38 - 68 Hz
+    const lpFreq = 160 + soundParams.bassTone * 260;    // 160 - 420 Hz
+
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(120, t);
-    osc.frequency.exponentialRampToValueAtTime(48, t + 0.28);
+    osc.frequency.setValueAtTime(startFreq, t);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, t + 0.28);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(1.0, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 220;
+    lp.frequency.value = lpFreq;
     osc.connect(lp); lp.connect(g); g.connect(master);
     osc.start(t); osc.stop(t + 0.5);
 
     // thump transient
     const noise = makeNoise(t, 0.05);
     const nf = ctx.createBiquadFilter();
-    nf.type = 'lowpass'; nf.frequency.value = 300;
+    nf.type = 'lowpass'; nf.frequency.value = lpFreq + 60;
     const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.6, t);
+    ng.gain.setValueAtTime(0.6 * vol, t);
     ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
     noise.connect(nf); nf.connect(ng); ng.connect(master);
     noise.start(t); noise.stop(t + 0.06);
@@ -381,23 +503,28 @@
 
   function playSnare(time){
     const t = time !== undefined ? time : ctx.currentTime;
-    // bright slap: high snappy click + filtered noise buzz
+    const vol = soundParams.snareVol;
+    // tone: 0 = darker snap, 1 = brighter/crisper
+    const hpFreq = 1200 + soundParams.snareTone * 1800; // 1200 - 3000 Hz
+    const clickStart = 700 + soundParams.snareTone * 500;
+    const clickEnd = 220 + soundParams.snareTone * 200;
+
     const noise = makeNoise(t, 0.18);
     const bp = ctx.createBiquadFilter();
-    bp.type = 'highpass'; bp.frequency.value = 1800;
+    bp.type = 'highpass'; bp.frequency.value = hpFreq;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.9, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
     noise.connect(bp); bp.connect(g); g.connect(master);
     noise.start(t); noise.stop(t + 0.2);
 
     const click = ctx.createOscillator();
     click.type = 'square';
-    click.frequency.setValueAtTime(900, t);
-    click.frequency.exponentialRampToValueAtTime(300, t + 0.05);
+    click.frequency.setValueAtTime(clickStart, t);
+    click.frequency.exponentialRampToValueAtTime(clickEnd, t + 0.05);
     const cg = ctx.createGain();
-    cg.gain.setValueAtTime(0.25, t);
+    cg.gain.setValueAtTime(0.25 * vol, t);
     cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
     click.connect(cg); cg.connect(master);
     click.start(t); click.stop(t + 0.06);
@@ -543,6 +670,128 @@
 
   renderPatternList();
   renderGrid();
+
+  // ---------- SOUND & MUSIC PANEL ----------
+  function toneLabel(v){ return v < 34 ? 'low' : v > 66 ? 'high' : 'mid'; }
+
+  const bassVol = document.getElementById('bassVol');
+  const bassVolVal = document.getElementById('bassVolVal');
+  bassVol.addEventListener('input', () => {
+    soundParams.bassVol = bassVol.value / 100;
+    bassVolVal.textContent = bassVol.value + '%';
+  });
+
+  const bassTone = document.getElementById('bassTone');
+  const bassToneVal = document.getElementById('bassToneVal');
+  bassTone.addEventListener('input', () => {
+    soundParams.bassTone = bassTone.value / 100;
+    bassToneVal.textContent = toneLabel(+bassTone.value);
+  });
+
+  const snareVol = document.getElementById('snareVol');
+  const snareVolVal = document.getElementById('snareVolVal');
+  snareVol.addEventListener('input', () => {
+    soundParams.snareVol = snareVol.value / 100;
+    snareVolVal.textContent = snareVol.value + '%';
+  });
+
+  const snareTone = document.getElementById('snareTone');
+  const snareToneVal = document.getElementById('snareToneVal');
+  snareTone.addEventListener('input', () => {
+    soundParams.snareTone = snareTone.value / 100;
+    snareToneVal.textContent = toneLabel(+snareTone.value);
+  });
+
+  // ---------- MP3 UPLOAD & BACKGROUND TRACK ----------
+  const uploadZone = document.getElementById('uploadZone');
+  const mp3Input = document.getElementById('mp3Input');
+  const trackControls = document.getElementById('trackControls');
+  const trackPlayBtn = document.getElementById('trackPlayBtn');
+  const trackName = document.getElementById('trackName');
+  const trackVol = document.getElementById('trackVol');
+  const trackVolVal = document.getElementById('trackVolVal');
+  const trackSeek = document.getElementById('trackSeek');
+  const trackTimeVal = document.getElementById('trackTimeVal');
+  const loopToggle = document.getElementById('loopToggle');
+
+  const bgAudio = new Audio();
+  bgAudio.volume = trackVol.value / 100;
+  bgAudio.loop = loopToggle.checked;
+  let seeking = false;
+
+  uploadZone.addEventListener('click', (e) => {
+    // clicking the (possibly replaced) file input itself shouldn't double-trigger
+    if(e.target.tagName === 'INPUT') return;
+    uploadZone.querySelector('input[type=file]').click();
+  });
+
+  function handleMp3Selected(file){
+    if(!file) return;
+    const isMp3 = file.type.includes('mp3') || file.type.includes('mpeg') || file.name.toLowerCase().endsWith('.mp3');
+    if(!isMp3){
+      alert('Please choose an MP3 file.');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    bgAudio.src = url;
+    trackName.textContent = file.name;
+    uploadZone.classList.add('has-file');
+    uploadZone.innerHTML = '🎵 ' + file.name + ' — click to replace <input type="file" accept="audio/mpeg,.mp3">';
+    trackControls.classList.add('show');
+    trackPlayBtn.textContent = '▶';
+  }
+
+  // event delegation: works even after the file input inside uploadZone is replaced
+  uploadZone.addEventListener('change', (e) => {
+    if(e.target && e.target.matches('input[type=file]')){
+      handleMp3Selected(e.target.files[0]);
+    }
+  });
+
+  trackPlayBtn.addEventListener('click', () => {
+    if(!bgAudio.src) return;
+    if(bgAudio.paused){
+      bgAudio.play();
+      trackPlayBtn.textContent = '⏸';
+    } else {
+      bgAudio.pause();
+      trackPlayBtn.textContent = '▶';
+    }
+  });
+
+  loopToggle.addEventListener('change', () => { bgAudio.loop = loopToggle.checked; });
+
+  trackVol.addEventListener('input', () => {
+    bgAudio.volume = trackVol.value / 100;
+    trackVolVal.textContent = trackVol.value + '%';
+  });
+
+  function fmtTime(sec){
+    if(!isFinite(sec)) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60).toString().padStart(2,'0');
+    return m + ':' + s;
+  }
+
+  bgAudio.addEventListener('timeupdate', () => {
+    if(seeking) return;
+    if(bgAudio.duration){
+      trackSeek.value = (bgAudio.currentTime / bgAudio.duration) * 100;
+      trackTimeVal.textContent = fmtTime(bgAudio.currentTime) + ' / ' + fmtTime(bgAudio.duration);
+    }
+  });
+
+  bgAudio.addEventListener('ended', () => {
+    if(!bgAudio.loop) trackPlayBtn.textContent = '▶';
+  });
+
+  trackSeek.addEventListener('input', () => { seeking = true; });
+  trackSeek.addEventListener('change', () => {
+    if(bgAudio.duration){
+      bgAudio.currentTime = (trackSeek.value / 100) * bgAudio.duration;
+    }
+    seeking = false;
+  });
 </script>
 </body>
 </html>
